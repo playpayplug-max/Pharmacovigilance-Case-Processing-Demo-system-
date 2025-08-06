@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pharmacovigilance Case-Flow Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .app-container {
+            width: 95%;
+            max-width: 1200px;
+            height: 90vh;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 250px;
+            background: #2c3e50;
+            color: white;
+            padding: 20px 0;
+        }
+
+        .logo {
+            text-align: center;
+            padding: 0 20px 30px;
+            border-bottom: 1px solid #34495e;
+            margin-bottom: 20px;
+        }
+
+        .logo h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .nav-item {
+            padding: 15px 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-item:hover {
+            background: #34495e;
+            border-left-color: #3498db;
+        }
+
+        .nav-item.active {
+            background: #3498db;
+            border-left-color: #2980b9;
+        }
+
+        .nav-item .icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #f8f9fa;
+            padding: 20px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .deadline-banner {
+            background: #ff9800;
+            color: white;
+            padding: 10px 20px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        .content-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .welcome-screen {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .welcome-screen h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+
+        .case-list {
+            display: grid;
+            gap: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .case-card {
+            background: #f8f9fa;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .case-card:hover {
+            border-color: #3498db;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .case-card h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .email-content {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            line-height: 1.6;
+        }
+
+        .email-content .clickable {
+            background: #fff3cd;
+            border: 1px dashed #ffc107;
+            padding: 2px 4px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .email-content .clickable:hover {
+            background: #ffc107;
+            color: white;
+        }
+
+        .email-content .clickable.selected {
+            background: #28a745;
+            color: white;
+            border-color: #28a745;
+        }
+
+        .checklist {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .checklist-item {
+            background: white;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .checklist-item.completed {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .checklist-item .checkmark {
+            font-size: 24px;
+            color: #28a745;
+            display: none;
+        }
+
+        .checklist-item.completed .checkmark {
+            display: block;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-large {
+            padding: 15px 30px;
+            font-size: 18px;
+            margin: 10px;
+        }
+
+        .triage-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .dropdown {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        .narrative-builder {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .sentence-pool {
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 300px;
+        }
+
+        .narrative-area {
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 300px;
+            background: #f8f9fa;
+        }
+
+        .sentence {
+            background: #3498db;
+            color: white;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 6px;
+            cursor: move;
+            user-select: none;
+            transition: all 0.3s;
+        }
+
+        .sentence:hover {
+            background: #2980b9;
+            transform: scale(1.02);
+        }
+
+        .sentence.in-narrative {
+            background: #28a745;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone {
+            min-height: 50px;
+            border: 2px dashed transparent;
+            border-radius: 6px;
+            transition: all 0.3s;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #3498db;
+            background: #e3f2fd;
+        }
+
+        .final-checklist {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+        }
+
+        .success-message {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        
+        }
+
+        .success-message h3 {
+            margin: 0;
+            padding: 5px;
+        }
+
+        .success-message p {
+            margin: 0;
+            
+        }
+
+        .error-message {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .icsr-preview {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        /* Dashboard Styles */
+        .dashboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .dashboard-table th {
+            background-color: #2c3e50;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        .dashboard-table td {
+            padding: 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .dashboard-table tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .empty-dashboard {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="logo">
+                <h1>PV Case Simulator</h1>
+            </div>
+            <div class="nav-item active" data-step="welcome">
+                <div class="icon">📋</div>
+                <span>Case Selection</span>
+            </div>
+            <div class="nav-item" data-step="intake">
+                <div class="icon">🔍</div>
+                <span>Intake</span>
+            </div>
+            <div class="nav-item" data-step="triage">
+                <div class="icon">⚠</div>
+                <span>Triage</span>
+            </div>
+            <div class="nav-item" data-step="coding">
+                <div class="icon">📝</div>
+                <span>Coding & Review</span>
+            </div>
+            <div class="nav-item" data-step="narrative">
+                <div class="icon">📄</div>
+                <span>Narrative</span>
+            </div>
+            <div class="nav-item" data-step="final">
+                <div class="icon">✅</div>
+                <span>Final Checks</span>
+            </div>
+            <!-- New Dashboard Navigation Item -->
+            <div class="nav-item" data-step="dashboard">
+                <div class="icon">📊</div>
+                <span>Dashboard</span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <h1>Pharmacovigilance Case Processing System</h1>
+            </div>
+            
+            <div class="deadline-banner" id="deadlineBanner">
+                DEADLINE: 90 DAYS
+            </div>
+
+            <div class="content-area">
+                <!-- Welcome Screen -->
+                <div id="welcomeStep" class="step">
+                    <div class="welcome-screen">
+                        <h2>Select a Case to Begin</h2>
+                        <div class="case-list">
+                            <div class="case-card" onclick="selectCase('doctor')">
+                                <h3>CASE-001: Report from a Doctor's Email</h3>
+                                <p>A healthcare professional reports an adverse event via email communication.</p>
+                            </div>
+                            <div class="case-card" onclick="selectCase('trial')">
+                                <h3>CASE-002: Data from a Clinical Trial Form</h3>
+                                <p>Structured adverse event data collected during a clinical study.</p>
+                            </div>
+                            <div class="case-card" onclick="selectCase('social')">
+                                <h3>CASE-003: Comment found on Social Media</h3>
+                                <p>Patient-reported adverse event discovered through social media monitoring.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Intake Step -->
+                <div id="intakeStep" class="step hidden">
+                    <h2>Case Intake - Extract Key Information</h2>
+                    <p>Read the email below and click on the key pieces of information to complete the checklist.</p>
+                    
+                    <div class="email-content" id="emailContent">
+                        <!-- Email content will be populated by JavaScript -->
+                    </div>
+
+                    <div class="checklist" id="intakeChecklist">
+                        <div class="checklist-item" data-type="patient">
+                            <div class="checkmark">✓</div>
+                            <strong>Patient</strong>
+                            <div>Click on patient identifier</div>
+                        </div>
+                        <div class="checklist-item" data-type="reporter">
+                            <div class="checkmark">✓</div>
+                            <strong>Reporter</strong>
+                            <div>Click on who reported this</div>
+                        </div>
+                        <div class="checklist-item" data-type="drug">
+                            <div class="checkmark">✓</div>
+                            <strong>Suspect Drug</strong>
+                            <div>Click on the medication</div>
+                        </div>
+                        <div class="checklist-item" data-type="event">
+                            <div class="checkmark">✓</div>
+                            <strong>Adverse Event</strong>
+                            <div>Click on the side effect</div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-success" onclick="proceedToTriage()" id="proceedBtn" style="display: none;">
+                        Proceed to Triage
+                    </button>
+                </div>
+
+                <!-- Triage Step -->
+                <div id="triageStep" class="step hidden">
+                    <h2>Case Triage - Determine Seriousness</h2>
+                    <p>Based on the case information, classify this adverse event:</p>
+                    
+                    <div id="caseDetails" style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                        <!-- Case details will be populated -->
+                    </div>
+
+                    <div class="triage-buttons">
+                        <button class="btn btn-danger btn-large" onclick="triageDecision('serious')">
+                            SERIOUS
+                        </button>
+                        <button class="btn btn-success btn-large" onclick="triageDecision('non-serious')">
+                            NON-SERIOUS
+                        </button>
+                    </div>
+
+                    <div id="triageExplanation" style="background: #e3f2fd; padding: 15px; border-radius: 6px; margin: 20px 0; display: none;">
+                        <p><strong>Remember:</strong> Serious adverse events include death, life-threatening events, hospitalization, disability, congenital anomaly, or other medically important events.</p>
+                    </div>
+                    
+                    <!-- Triage error message container -->
+                    <div id="triageError" class="error-message hidden">
+                        <p>❌ Incorrect classification! All initial cases should be classified as non-serious.</p>
+                    </div>
+                </div>
+
+                <!-- Coding Step -->
+                <div id="codingStep" class="step hidden">
+                    <h2>Medical Coding & Review</h2>
+                    <p>Translate the reported terms into standardized medical terminology:</p>
+                    
+                    <div style="margin: 20px 0;">
+                        <label><strong>Adverse Event Coding:</strong></label>
+                        <select class="dropdown" id="eventCoding">
+                            <option value="">Select MedDRA term...</option>
+                            <option value="rash">Rash</option>
+                            <option value="nausea">Nausea</option>
+                            <option value="headache">Headache</option>
+                            <option value="dizziness">Dizziness</option>
+                        </select>
+                    </div>
+
+                    <div style="margin: 20px 0;">
+                        <label><strong>Drug Coding:</strong></label>
+                        <select class="dropdown" id="drugCoding">
+                            <option value="">Select generic name...</option>
+                            <option value="paracetamol">Paracetamol</option>
+                            <option value="aspirin">Aspirin</option>
+                            <option value="ibuprofen">Ibuprofen</option>
+                        </select>
+                    </div>
+
+                    <div style="margin: 20px 0;">
+                        <label><strong>Causality Assessment:</strong></label>
+                        <div style="margin-top: 10px;">
+                            <button class="btn" onclick="setCausality('related')" id="relatedBtn">RELATED</button>
+                            <button class="btn" onclick="setCausality('unrelated')" id="unrelatedBtn">UNRELATED</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Causality error message container -->
+                    <div id="causalityError" class="error-message hidden">
+                        <p>❌ Incorrect causality! All initial cases should be assessed as related.</p>
+                    </div>
+
+                    <button class="btn btn-success" onclick="proceedToNarrative()" id="proceedNarrativeBtn" style="display: none;">
+                        Proceed to Narrative
+                    </button>
+                </div>
+
+                <!-- Narrative Step -->
+                <div id="narrativeStep" class="step hidden">
+                    <h2>Build Case Narrative</h2>
+                    <p>Drag and drop the sentences below to create a proper case narrative:</p>
+                    
+                    <div class="narrative-builder">
+                        <div>
+                            <h3>Available Sentences</h3>
+                            <div class="sentence-pool" id="sentencePool">
+                                <!-- Sentences will be populated by JavaScript -->
+                            </div>
+                        </div>
+                        <div>
+                            <h3>Case Narrative</h3>
+                            <div class="narrative-area drop-zone" id="narrativeArea">
+                                <p style="color: #666; text-align: center; margin-top: 100px;">
+                                    Drop sentences here in the correct order
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="text-align: center;">
+                        <button class="btn" onclick="submitNarrative()">Submit for Review</button>
+                    </div>
+
+                    <div id="narrativeResult" class="hidden">
+                        <!-- Result will be shown here -->
+                    </div>
+                </div>
+
+                <!-- Final Step -->
+                <div id="finalStep" class="step hidden">
+                    <h2>Final Quality Checks & Submission</h2>
+                    
+                    <div class="final-checklist">
+                        <h3>Quality Assurance Checklist</h3>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check1">
+                            <label for="check1">Data Accurate - All required fields completed</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check2">
+                            <label for="check2">Narrative Approved - Medical narrative is coherent</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check3">
+                            <label for="check3">Coding Verified - MedDRA terms correctly applied</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="check4">
+                            <label for="check4">Timeline Compliant - Case processed within deadline</label>
+                        </div>
+                    </div>
+
+                    <div style="text-align: center; margin: 30px 0;">
+                        <button class="btn btn-success btn-large" onclick="submitCase()" id="submitCaseBtn" style="display: none;">
+                            SUBMIT TO HEALTH AUTHORITY
+                        </button>
+                    </div>
+
+                    <div id="submissionResult" class="hidden">
+                        <!-- Submission result will be shown here -->
+                    </div>
+                </div>
+                
+                <!-- New Dashboard Step -->
+                <div id="dashboardStep" class="step hidden">
+                    <h2>Completed Cases Dashboard</h2>
+                    <div id="dashboardContent">
+                        <!-- Dashboard content will be populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentCase = null;
+        let currentStep = 'welcome';
+        let extractedData = {};
+        let triageResult = null;
+        let codingComplete = false;
+        let narrativeOrder = [];
+        let completedCases = []; // Array to store completed cases
+        
+        // Define correct answers for each case type
+        const caseAnswers = {
+            doctor: { correctTriage: 'non-serious', correctCausality: 'related' },
+            trial: { correctTriage: 'non-serious', correctCausality: 'related' },
+            social: { correctTriage: 'non-serious', correctCausality: 'related' }
+        };
+
+        const cases = {
+            doctor: {
+                title: "CASE-001: Report from a Doctor's Email",
+                email: `From: dr.smith@hospital.com
+To: safety@pharma.com
+Subject: Adverse Event Report
+
+Dear Safety Team,
+
+I am writing to report an adverse event in my patient <span class="clickable" data-type="patient" data-value="J. Doe">J. Doe</span>. The patient started taking <span class="clickable" data-type="drug" data-value="Napa">Napa</span> tablets (500mg twice daily) on March 1st for headache management.
+
+Three days after starting the medication, the patient developed a <span class="clickable" data-type="event" data-value="rash">rash</span> on both arms. The rash appeared as red, itchy patches and caused considerable discomfort.
+
+Please let me know if you need any additional information.
+
+Best regards,
+<span class="clickable" data-type="reporter" data-value="Dr. Smith">Dr. Smith</span>
+Family Medicine Specialist`,
+                sentences: [
+                    "This is a spontaneous report from a healthcare professional.",
+                    "A patient experienced a rash after taking Napa (Paracetamol) tablets.",
+                    "The medication was taken for headache management at 500mg twice daily.",
+                    "The adverse event occurred three days after treatment initiation.",
+                    "The event was assessed as related to the suspect medication.",
+                    "No additional medical intervention was required."
+                ],
+                correctOrder: [0, 1, 2, 3, 4, 5]
+            },
+            trial: {
+                title: "CASE-002: Data from a Clinical Trial Form",
+                email: `CLINICAL TRIAL ADVERSE EVENT FORM
+Study: CT-2024-001
+Site: Research Center Alpha
+Principal Investigator: <span class="clickable" data-type="reporter" data-value="Dr. Johnson">Dr. Johnson</span>
+
+Subject ID: <span class="clickable" data-type="patient" data-value="Subject-042">Subject-042</span>
+Study Drug: <span class="clickable" data-type="drug" data-value="Compound-X">Compound-X</span> 10mg daily
+
+Adverse Event: <span class="clickable" data-type="event" data-value="nausea">nausea</span>
+Onset: Day 7 of treatment
+Severity: Mild
+Outcome: Ongoing
+
+Additional Notes: Patient reports mild nausea occurring approximately 2 hours after dosing. No vomiting observed. Patient continues in study.`,
+                sentences: [
+                    "This is a clinical trial adverse event report.",
+                    "Subject-042 experienced mild nausea while taking Compound-X 10mg daily.",
+                    "The event occurred on day 7 of treatment.",
+                    "Symptoms appeared approximately 2 hours after dosing.",
+                    "The adverse event was assessed as possibly related to study medication.",
+                    "The subject continues participation in the clinical trial."
+                ],
+                correctOrder: [0, 1, 2, 3, 4, 5]
+            },
+            social: {
+                title: "CASE-003: Comment found on Social Media",
+                email: `SOCIAL MEDIA MONITORING REPORT
+Platform: Twitter
+Date Captured: March 15, 2024
+Post by: <span class="clickable" data-type="reporter" data-value="@healthuser123">@healthuser123</span>
+
+Tweet: "Been taking <span class="clickable" data-type="drug" data-value="PainAway">PainAway</span> for my back pain and now I'm getting terrible <span class="clickable" data-type="event" data-value="headaches">headaches</span>. Anyone else experience this? <span class="clickable" data-type="patient" data-value="I">#me</span> #sideeffects"
+
+Follow-up monitoring shows user has not posted additional health-related content. Account appears to belong to adult individual based on profile information.`,
+                sentences: [
+                    "This report originated from social media monitoring activities.",
+                    "A consumer reported headaches after taking PainAway for back pain.",
+                    "The information was obtained from a public social media post.",
+                    "Limited patient and medical history information is available.",
+                    "The relationship between the drug and adverse event requires further assessment.",
+                    "Social media reports require careful verification of information quality."
+                ],
+                correctOrder: [0, 1, 2, 3, 4, 5]
+            }
+        };
+
+        function selectCase(caseType) {
+            currentCase = {
+                ...cases[caseType],
+                type: caseType
+            };
+            showStep('intake');
+            document.getElementById('emailContent').innerHTML = currentCase.email;
+            setupClickableElements();
+        }
+
+        function setupClickableElements() {
+            const clickables = document.querySelectorAll('.clickable');
+            clickables.forEach(el => {
+                el.onclick = () => selectData(el);
+            });
+        }
+
+        function selectData(element) {
+            const type = element.dataset.type;
+            const value = element.dataset.value;
+            
+            // Mark element as selected
+            element.classList.add('selected');
+            
+            // Update extracted data
+            extractedData[type] = value;
+            
+            // Mark checklist item as completed
+            const checklistItem = document.querySelector(`.checklist-item[data-type="${type}"]`);
+            checklistItem.classList.add('completed');
+            
+            // Check if all data extracted
+            if (Object.keys(extractedData).length === 4) {
+                document.getElementById('proceedBtn').style.display = 'block';
+            }
+        }
+
+        function proceedToTriage() {
+            showStep('triage');
+            
+            // Show case details
+            const details = document.getElementById('caseDetails');
+            details.innerHTML = `
+                <h3>Case Summary:</h3>
+                <p><strong>Patient:</strong> ${extractedData.patient}</p>
+                <p><strong>Reporter:</strong> ${extractedData.reporter}</p>
+                <p><strong>Drug:</strong> ${extractedData.drug}</p>
+                <p><strong>Event:</strong> ${extractedData.event}</p>
+            `;
+            
+            document.getElementById('triageExplanation').style.display = 'block';
+            document.getElementById('triageError').classList.add('hidden');
+        }
+
+        function triageDecision(decision) {
+            // Hide any previous error
+            document.getElementById('triageError').classList.add('hidden');
+            
+            // Check if decision is correct for this case type
+            const correctAnswer = caseAnswers[currentCase.type].correctTriage;
+            if (decision !== correctAnswer) {
+                document.getElementById('triageError').classList.remove('hidden');
+                return;
+            }
+            
+            triageResult = decision;
+            
+            // Show deadline banner
+            const banner = document.getElementById('deadlineBanner');
+            banner.style.display = 'block';
+            banner.textContent = decision === 'serious' ? 'DEADLINE: 15 DAYS' : 'DEADLINE: 90 DAYS';
+            
+            setTimeout(() => {
+                showStep('coding');
+            }, 1500);
+        }
+
+        function setCausality(assessment) {
+            // Hide any previous error
+            document.getElementById('causalityError').classList.add('hidden');
+            
+            // Check if causality is correct for this case type
+            const correctAnswer = caseAnswers[currentCase.type].correctCausality;
+            if (assessment !== correctAnswer) {
+                document.getElementById('causalityError').classList.remove('hidden');
+                document.getElementById('relatedBtn').style.background = '#3498db';
+                document.getElementById('unrelatedBtn').style.background = '#3498db';
+                extractedData.causality = null;
+                checkCodingComplete();
+                return;
+            }
+            
+            document.getElementById('relatedBtn').style.background = assessment === 'related' ? '#28a745' : '#3498db';
+            document.getElementById('unrelatedBtn').style.background = assessment === 'unrelated' ? '#28a745' : '#3498db';
+            
+            extractedData.causality = assessment;
+            checkCodingComplete();
+        }
+
+        function checkCodingComplete() {
+            const eventCoding = document.getElementById('eventCoding').value;
+            const drugCoding = document.getElementById('drugCoding').value;
+            
+            if (eventCoding && drugCoding && extractedData.causality) {
+                document.getElementById('proceedNarrativeBtn').style.display = 'block';
+                codingComplete = true;
+            } else {
+                document.getElementById('proceedNarrativeBtn').style.display = 'none';
+                codingComplete = false;
+            }
+        }
+
+        document.getElementById('eventCoding').onchange = checkCodingComplete;
+        document.getElementById('drugCoding').onchange = checkCodingComplete;
+
+        function proceedToNarrative() {
+            showStep('narrative');
+            setupNarrativeBuilder();
+        }
+
+        function setupNarrativeBuilder() {
+            const pool = document.getElementById('sentencePool');
+            const sentences = currentCase.sentences;
+            
+            // Shuffle sentences
+            const shuffled = [...sentences].sort(() => Math.random() - 0.5);
+            
+            pool.innerHTML = '';
+            shuffled.forEach((sentence, index) => {
+                const div = document.createElement('div');
+                div.className = 'sentence';
+                div.draggable = true;
+                div.textContent = sentence;
+                div.dataset.originalIndex = sentences.indexOf(sentence);
+                
+                div.ondragstart = (e) => {
+                    e.dataTransfer.setData('text/plain', div.dataset.originalIndex);
+                    e.dataTransfer.effectAllowed = 'move';
+                };
+                
+                pool.appendChild(div);
+            });
+            
+            setupDropZone();
+        }
+
+        function setupDropZone() {
+            const narrativeArea = document.getElementById('narrativeArea');
+            
+            narrativeArea.ondragover = (e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                narrativeArea.classList.add('drag-over');
+            };
+            
+            narrativeArea.ondragleave = () => {
+                narrativeArea.classList.remove('drag-over');
+            };
+            
+            narrativeArea.ondrop = (e) => {
+                e.preventDefault();
+                narrativeArea.classList.remove('drag-over');
+                
+                const originalIndex = parseInt(e.dataTransfer.getData('text/plain'));
+                const sentence = currentCase.sentences[originalIndex];
+                
+                // Create new sentence in narrative area
+                const div = document.createElement('div');
+                div.className = 'sentence in-narrative';
+                div.textContent = sentence;
+                div.dataset.originalIndex = originalIndex;
+                
+                // Remove placeholder text if it exists
+                const placeholder = narrativeArea.querySelector('p');
+                if (placeholder) placeholder.remove();
+                
+                narrativeArea.appendChild(div);
+                narrativeOrder.push(originalIndex);
+                
+                // Remove from pool
+                const poolSentence = document.querySelector(`.sentence[data-original-index="${originalIndex}"]`);
+                if (poolSentence) poolSentence.remove();
+            };
+        }
+
+        function submitNarrative() {
+            const result = document.getElementById('narrativeResult');
+            result.classList.remove('hidden');
+            
+            // Check if order is correct
+            const isCorrect = JSON.stringify(narrativeOrder) === JSON.stringify(currentCase.correctOrder);
+            
+            if (isCorrect) {
+                result.innerHTML = `
+                    <div class="success-message">
+                        <h3>✅ Narrative Approved!</h3>
+                        <p>Your narrative follows the correct logical sequence and meets professional standards.</p>
+                        <button class="btn btn-success" onclick="showStep('final')">Proceed to Final Checks</button>
+                    </div>
+                `;
+            } else {
+                result.innerHTML = `
+                    <div class="error-message">
+                        <h3>❌ Rejected for Revision</h3>
+                        <p>The narrative sequence needs to be reorganized. Please review the logical flow and try again.</p>
+                        <button class="btn" onclick="resetNarrative()">Try Again</button>
+                    </div>
+                `;
+            }
+        }
+
+        function resetNarrative() {
+            narrativeOrder = [];
+            document.getElementById('narrativeArea').innerHTML = '<p style="color: #666; text-align: center; margin-top: 100px;">Drop sentences here in the correct order</p>';
+            document.getElementById('narrativeResult').classList.add('hidden');
+            setupNarrativeBuilder();
+        }
+
+        function showStep(stepName) {
+            // Hide all steps
+            document.querySelectorAll('.step').forEach(step => {
+                step.classList.add('hidden');
+            });
+            
+            // Show target step
+            document.getElementById(stepName + 'Step').classList.remove('hidden');
+            
+            // Update navigation
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            document.querySelector(`[data-step="${stepName}"]`).classList.add('active');
+            
+            currentStep = stepName;
+            
+            // Special handling for dashboard
+            if (stepName === 'dashboard') {
+                renderDashboard();
+            }
+        }
+
+        function setupFinalChecklist() {
+            const checkboxes = document.querySelectorAll('#finalStep input[type="checkbox"]');
+            const submitBtn = document.getElementById('submitCaseBtn');
+            
+            checkboxes.forEach(checkbox => {
+                checkbox.onchange = () => {
+                    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+                    submitBtn.style.display = allChecked ? 'block' : 'none';
+                };
+            });
+        }
+
+        function submitCase() {
+            const result = document.getElementById('submissionResult');
+            result.classList.remove('hidden');
+            
+            // Generate case ID
+            const caseId = `PV-SIM-${Date.now().toString().slice(-6)}`;
+            const submissionDate = new Date().toISOString().split('T')[0];
+            
+            // Save completed case
+            completedCases.push({
+                id: caseId,
+                title: currentCase.title,
+                patient: extractedData.patient,
+                drug: extractedData.drug,
+                event: extractedData.event,
+                date: submissionDate
+            });
+            
+            result.innerHTML = `
+                <div class="success-message">
+                    <h3>🎉 Case Submitted Successfully!</h3>
+                    <p>Your case has been processed and submitted to the health authority.</p>
+                </div>
+                
+                <div class="icsr-preview">
+                    <h4>ICSR Preview (Individual Case Safety Report)</h4>
+                    <pre>
+SENDER ORGANIZATION: Pharmacovigilance Training Simulator
+CASE ID: ${caseId}
+REPORT TYPE: Spontaneous
+                    
+PATIENT INFORMATION:
+Patient ID: ${extractedData.patient}
+                    
+REPORTER INFORMATION:
+Reporter: ${extractedData.reporter}
+Reporter Type: Healthcare Professional
+                    
+DRUG INFORMATION:
+Suspect Drug: ${extractedData.drug}
+Generic Name: ${document.getElementById('drugCoding').value || 'Not specified'}
+                    
+EVENT INFORMATION:
+Adverse Event: ${extractedData.event}
+MedDRA Term: ${document.getElementById('eventCoding').value || 'Not specified'}
+Seriousness: ${triageResult ? triageResult.toUpperCase() : 'Not specified'}
+Causality: ${extractedData.causality ? extractedData.causality.toUpperCase() : 'Not specified'}
+                    
+CASE NARRATIVE:
+${currentCase.sentences.join(' ')}
+                    
+REPORT STATUS: SUBMITTED
+SUBMISSION DATE: ${submissionDate}
+                    </pre>
+                </div>
+                
+                <div style="text-align: center; margin-top: 30px;">
+                    <button class="btn btn-large" onclick="returnToStart()">Return to Case Selection</button>
+                </div>
+            `;
+        }
+        
+        function renderDashboard() {
+            const dashboardContent = document.getElementById('dashboardContent');
+            
+            if (completedCases.length === 0) {
+                dashboardContent.innerHTML = `
+                    <div class="empty-dashboard">
+                        <h3>No Completed Cases</h3>
+                        <p>Submit your first case to see it appear here!</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = `
+                <table class="dashboard-table">
+                    <thead>
+                        <tr>
+                            <th>Case ID</th>
+                            <th>Title</th>
+                            <th>Patient</th>
+                            <th>Drug</th>
+                            <th>Event</th>
+                            <th>Date Submitted</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            completedCases.forEach(caseItem => {
+                html += `
+                    <tr>
+                        <td>${caseItem.id}</td>
+                        <td>${caseItem.title}</td>
+                        <td>${caseItem.patient}</td>
+                        <td>${caseItem.drug}</td>
+                        <td>${caseItem.event}</td>
+                        <td>${caseItem.date}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                    </tbody>
+                </table>
+            `;
+            
+            dashboardContent.innerHTML = html;
+        }
+
+        function returnToStart() {
+            // Reset all data except completedCases
+            currentCase = null;
+            extractedData = {};
+            triageResult = null;
+            codingComplete = false;
+            narrativeOrder = [];
+            
+            // Hide deadline banner
+            document.getElementById('deadlineBanner').style.display = 'none';
+            
+            // Reset forms
+            document.getElementById('eventCoding').value = '';
+            document.getElementById('drugCoding').value = '';
+            document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+            
+            // Reset buttons
+            document.getElementById('relatedBtn').style.background = '#3498db';
+            document.getElementById('unrelatedBtn').style.background = '#3498db';
+            document.getElementById('proceedBtn').style.display = 'none';
+            document.getElementById('proceedNarrativeBtn').style.display = 'none';
+            document.getElementById('submitCaseBtn').style.display = 'none';
+            
+            // Reset checklist items
+            document.querySelectorAll('.checklist-item').forEach(item => {
+                item.classList.remove('completed');
+            });
+            
+            // Reset clickable elements
+            document.querySelectorAll('.clickable').forEach(el => {
+                el.classList.remove('selected');
+            });
+            
+            // Clear result areas
+            document.getElementById('narrativeResult').classList.add('hidden');
+            document.getElementById('submissionResult').classList.add('hidden');
+            
+            // Return to welcome screen
+            showStep('welcome');
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            setupFinalChecklist();
+            
+            // Add click handlers to navigation
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.onclick = () => {
+                    // Only allow navigation to completed steps or current step
+                    const step = item.dataset.step;
+                    if (step === 'welcome' || step === 'dashboard' || canNavigateTo(step)) {
+                        showStep(step);
+                    }
+                };
+            });
+        });
+
+        function canNavigateTo(step) {
+            // Define navigation logic based on completion status
+            switch(step) {
+                case 'welcome':
+                    return true;
+                case 'intake':
+                    return currentCase !== null;
+                case 'triage':
+                    return Object.keys(extractedData).length === 4;
+                case 'coding':
+                    return triageResult !== null;
+                case 'narrative':
+                    return codingComplete;
+                case 'final':
+                    return narrativeOrder.length > 0;
+                case 'dashboard':
+                    return true; // Always accessible
+                default:
+                    return false;
+            }
+        }
+
+        // Add some visual feedback for navigation restrictions
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('mouseover', function() {
+                const step = this.dataset.step;
+                if (!canNavigateTo(step) && step !== currentStep && step !== 'dashboard') {
+                    this.style.opacity = '0.5';
+                    this.style.cursor = 'not-allowed';
+                }
+            });
+            
+            item.addEventListener('mouseout', function() {
+                this.style.opacity = '1';
+                this.style.cursor = 'pointer';
+            });
+        });
+    </script>
+</body>
+</html>
